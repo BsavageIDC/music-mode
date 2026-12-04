@@ -20,7 +20,7 @@ if (-not $created) { if ($args -contains '-open') { [void]$script:ShowSignal.Set
 
 # ---------------------------------------------------------------- settings
 $SettingsPath = Join-Path $AppDir 'settings.json'
-$script:Settings = @{ wallpaper = ''; spotifyClientId = ''; spotifyRefresh = ''; spotifyScope = '' }
+$script:Settings = @{ wallpaper = ''; spotifyClientId = ''; spotifyRefresh = ''; spotifyScope = ''; hideInGames = '' }
 if (Test-Path $SettingsPath) {
   try {
     $j = Get-Content $SettingsPath -Raw | ConvertFrom-Json
@@ -33,8 +33,8 @@ function Save-Settings { $script:Settings | ConvertTo-Json | Set-Content -Encodi
 Add-Type -Namespace MM -Name Native -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, System.UIntPtr dwExtraInfo);'
 function Send-MediaKey([byte]$vk) { [MM.Native]::keybd_event($vk, 0, 0, [UIntPtr]::Zero); [MM.Native]::keybd_event($vk, 0, 2, [UIntPtr]::Zero) }
 
-# is a full-screen game (or any full-screen app) in front? Music Mode then gets out of the way: the always-on-top
-# corner button is hidden (it can stop Windows from giving the game its fast full-screen mode) and background work pauses
+# is a full-screen game (or any full-screen app) in front? Music Mode then goes easy on the game: background work
+# pauses and the corner button drops its glow effects (or hides, if "Hide button during games" is on)
 Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
@@ -2060,10 +2060,12 @@ $miReset = New-Object System.Windows.Controls.MenuItem; $miReset.Header = 'Use m
 $miAuto = New-Object System.Windows.Controls.MenuItem; $miAuto.Header = 'Start with Windows'; $miAuto.IsCheckable = $true; $miAuto.IsChecked = (Test-Path $StartupLnk)
 $miAuto.Add_Click({ try { Set-Autostart $miAuto.IsChecked } catch { Write-Log "autostart: $_"; $miAuto.IsChecked = (Test-Path $StartupLnk) } })
 $miQuit = New-Object System.Windows.Controls.MenuItem; $miQuit.Header = 'Quit Music Mode'; $miQuit.Add_Click({ $script:Quitting = $true; [System.Windows.Application]::Current.Shutdown() })
+$miGame = New-Object System.Windows.Controls.MenuItem; $miGame.Header = 'Hide button during games'; $miGame.IsCheckable = $true; $miGame.IsChecked = [bool]$script:Settings.hideInGames
+$miGame.Add_Click({ $script:Settings.hideInGames = if ($miGame.IsChecked) { '1' } else { '' }; try { Save-Settings } catch {}; Set-ButtonForGame })
 $miSpotify = New-Object System.Windows.Controls.MenuItem; $miSpotify.Header = 'Disconnect Spotify'
 $miSpotify.Add_Click({ Disconnect-Spotify; if ($script:On) { Show-Lib 'spotify' } })
 $menu.Add_Opened({ $miSpotify.IsEnabled = (Test-SpotifyLinked) })
-foreach ($m in $miBg, $miReset, $miAuto, $miSpotify, (New-Object System.Windows.Controls.Separator), $miQuit) { $null = $menu.Items.Add($m) }
+foreach ($m in $miBg, $miReset, $miAuto, $miGame, $miSpotify, (New-Object System.Windows.Controls.Separator), $miQuit) { $null = $menu.Items.Add($m) }
 $Btn.ContextMenu = $menu
 
 $UI.CloseBtn.Add_Click({ Hide-MusicMode })
@@ -2114,10 +2116,18 @@ function Update-GameState {
   try { $g = [MM.Game]::Running() } catch {}
   if ($g -eq $script:Gaming) { return }
   $script:Gaming = $g
-  if ($g) {
-    if ($script:On) { Hide-MusicMode }   # a game took over the screen: music keeps playing, the screen steps aside
-    $Btn.Hide()
-  } else { $Btn.Show() }
+  if ($g -and $script:On) { Hide-MusicMode }   # a game took over the screen: music keeps playing, the screen steps aside
+  Set-ButtonForGame
+}
+$script:DiscEffect = $BtnDisc.Effect
+function Set-ButtonForGame {
+  $g = $script:Gaming
+  if ($g -and $script:Settings.hideInGames) { $Btn.Hide(); return }
+  # over a game the button stays, but plain: the blur and shadow effects make Windows redraw it the slow way
+  $BtnDisc.Effect = if ($g) { $null } else { $script:DiscEffect }
+  $BtnGlow.Visibility = if ($g) { 'Collapsed' } else { 'Visible' }
+  if (-not $Btn.IsVisible) { $Btn.Show() }
+  if ($g) { $Btn.Topmost = $false; $Btn.Topmost = $true }   # back on top of the game window
 }
 $timer = New-Object System.Windows.Threading.DispatcherTimer
 $timer.Interval = [TimeSpan]::FromSeconds(1)
