@@ -1,11 +1,16 @@
-﻿MUSIC MODE 2.1.3  //  cyberpunk music screen for Windows 10/11
+﻿MUSIC MODE 2.1.4  //  cyberpunk music screen for Windows 10/11
 =========================================================
+
+NEW IN 2.1.4
+  - OVER GAMES: ON / OFF setting. Pick whether the music button shows on top of full-screen
+    games: click OVER GAMES at the top of the music screen, or right-click the button >
+    Show button over games. On by default.
 
 NEW IN 2.1.3
   - Game friendly: while a full-screen game is in front, Music Mode pauses its background
     work and the corner button stays on screen in a plain, lighter style (no glow effects),
     so your game doesn't stutter. Your music keeps playing.
-    Want it gone during games? Right-click the button > Hide button during games.
+
 
 NEW IN 2.1.1
   - Fits every screen: on laptops and smaller screens (or with Windows display scaling

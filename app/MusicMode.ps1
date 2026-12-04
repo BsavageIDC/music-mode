@@ -34,7 +34,7 @@ Add-Type -Namespace MM -Name Native -MemberDefinition '[DllImport("user32.dll")]
 function Send-MediaKey([byte]$vk) { [MM.Native]::keybd_event($vk, 0, 0, [UIntPtr]::Zero); [MM.Native]::keybd_event($vk, 0, 2, [UIntPtr]::Zero) }
 
 # is a full-screen game (or any full-screen app) in front? Music Mode then goes easy on the game: background work
-# pauses and the corner button drops its glow effects (or hides, if "Hide button during games" is on)
+# pauses and the corner button drops its glow effects (or hides, if "Show button over games" is off)
 Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
@@ -798,6 +798,8 @@ $OverlayXaml = @'
         </Grid>
 
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,64,0">
+          <Button x:Name="GameBtn" Style="{StaticResource PillBtn}" BorderThickness="1.5" Margin="0,0,10,0" Content="OVER GAMES: ON"
+                  ToolTip="Show the music button on top of full-screen games (click to turn on or off)"/>
           <Button x:Name="WallBtn" Style="{StaticResource IconBtn}" Content="&#xE8B9;" ToolTip="Change background" Margin="0,0,8,0"/>
           <Button x:Name="CloseBtn" Style="{StaticResource IconBtn}" Content="&#xE8BB;" ToolTip="Leave music mode (Esc)"
                   Foreground="#FF3366" BorderBrush="#99FF003C" Background="#1AFF003C"/>
@@ -1012,7 +1014,7 @@ $OverlayXaml = @'
 
 $Btn = Read-Xaml $ButtonXaml
 $Ov = Read-Xaml $OverlayXaml
-$names = 'Wall','Search','Placeholder','SearchSpotify','SearchYouTube','WallBtn','CloseBtn','DateText','ClockText','ArtBox','ArtGlyph',
+$names = 'GameBtn','Wall','Search','Placeholder','SearchSpotify','SearchYouTube','WallBtn','CloseBtn','DateText','ClockText','ArtBox','ArtGlyph',
          'SourceChip','SourceText','TitleText','ArtistText','OpenSpotify','OpenYouTube','MiniArt','BarTitle','BarArtist','PrevBtn','PlayBtn',
          'NextBtn','TimeText','ProgTrack','ProgFill','VolPanel','VolBtn','VolTrack','VolFill','VolKnob','VolText','ClockGlitchC','ClockGlitchM',
          'TabSpotify','TabYouTube','LibRefresh','SetupPanel','ClientIdBox','DashBtn','ConnectBtn','SetupStatus','LibList','LibStatus','NowCard','YtPanel','YtHost','YtBrowser','YtClose',
@@ -2060,8 +2062,22 @@ $miReset = New-Object System.Windows.Controls.MenuItem; $miReset.Header = 'Use m
 $miAuto = New-Object System.Windows.Controls.MenuItem; $miAuto.Header = 'Start with Windows'; $miAuto.IsCheckable = $true; $miAuto.IsChecked = (Test-Path $StartupLnk)
 $miAuto.Add_Click({ try { Set-Autostart $miAuto.IsChecked } catch { Write-Log "autostart: $_"; $miAuto.IsChecked = (Test-Path $StartupLnk) } })
 $miQuit = New-Object System.Windows.Controls.MenuItem; $miQuit.Header = 'Quit Music Mode'; $miQuit.Add_Click({ $script:Quitting = $true; [System.Windows.Application]::Current.Shutdown() })
-$miGame = New-Object System.Windows.Controls.MenuItem; $miGame.Header = 'Hide button during games'; $miGame.IsCheckable = $true; $miGame.IsChecked = [bool]$script:Settings.hideInGames
-$miGame.Add_Click({ $script:Settings.hideInGames = if ($miGame.IsChecked) { '1' } else { '' }; try { Save-Settings } catch {}; Set-ButtonForGame })
+# setting: show the music button over full-screen games (on by default); in the right-click menu and on the music screen
+function Update-GameToggle {
+  $on = -not $script:Settings.hideInGames
+  $miGame.IsChecked = $on
+  $UI.GameBtn.Content = if ($on) { 'OVER GAMES: ON' } else { 'OVER GAMES: OFF' }
+  $c = if ($on) { '#FCEE0A' } else { '#8A8A99' }
+  $UI.GameBtn.Foreground = $c; $UI.GameBtn.BorderBrush = $c
+  $UI.GameBtn.Background = if ($on) { '#1AFCEE0A' } else { '#0DFFFFFF' }
+}
+function Set-GameOverlay([bool]$on) {
+  $script:Settings.hideInGames = if ($on) { '' } else { '1' }
+  try { Save-Settings } catch { Write-Log "settings: $_" }
+  Update-GameToggle; Set-ButtonForGame
+}
+$miGame = New-Object System.Windows.Controls.MenuItem; $miGame.Header = 'Show button over games'; $miGame.IsCheckable = $true
+$miGame.Add_Click({ Set-GameOverlay $miGame.IsChecked })
 $miSpotify = New-Object System.Windows.Controls.MenuItem; $miSpotify.Header = 'Disconnect Spotify'
 $miSpotify.Add_Click({ Disconnect-Spotify; if ($script:On) { Show-Lib 'spotify' } })
 $menu.Add_Opened({ $miSpotify.IsEnabled = (Test-SpotifyLinked) })
@@ -2077,6 +2093,8 @@ $UI.DashBtn.Add_Click({ Open-Target 'https://developer.spotify.com/dashboard' })
 $UI.ConnectBtn.Add_Click({ try { Start-SpotifyConnect } catch { Write-Log "connect: $_"; Set-SetupStatus "! $($_.Exception.Message)" } })
 $UI.ClientIdBox.Add_KeyDown({ param($sender, $e) if ($e.Key -eq 'Return') { Start-SpotifyConnect; $e.Handled = $true } })
 $UI.WallBtn.Add_Click({ Select-Wall })
+$UI.GameBtn.Add_Click({ Set-GameOverlay ([bool]$script:Settings.hideInGames) })
+Update-GameToggle
 $UI.SearchSpotify.Add_Click({ Search-Music 'spotify' })
 $UI.SearchYouTube.Add_Click({ Search-Music 'youtube' })
 $UI.OpenSpotify.Add_Click({ if (Test-SpotifyApp) { Open-Target 'spotify:' 'https://open.spotify.com' } else { Open-Target 'https://open.spotify.com' } })

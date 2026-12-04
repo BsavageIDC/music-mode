@@ -21,7 +21,7 @@
 - **Make it yours.** Use your desktop wallpaper as the background or pick any picture.
 - **Light on your PC.** Version 2.1 cut CPU use roughly in half, and the animations only run while the screen is open.
 - **Fits any screen.** On laptops, small screens or high display scaling, the whole layout shrinks evenly to fit.
-- **Game friendly.** While a full-screen game is in front, Music Mode pauses its background work and the corner button stays on screen in a lighter style, so your game doesn't stutter. Your music keeps playing. Prefer it gone during games? Right-click the button and choose **Hide button during games**.
+- **Game friendly.** While a full-screen game is in front, Music Mode pauses its background work and the corner button stays on screen in a lighter style, so your game doesn't stutter. Your music keeps playing. Choose whether the button shows over games with the **OVER GAMES: ON / OFF** switch at the top of the music screen (or right-click the button > **Show button over games**).
 
 ## Install
 
@@ -42,7 +42,7 @@ Installing doesn't need admin rights. Everything goes in your own user folder.
 | `Esc` or the **X** | Go back to your desktop (music keeps playing) |
 | **SPOTIFY / YOUTUBE / LOCAL** tabs | Switch the library list on the right |
 | Refresh (circle arrow) | Reload the list, for example to pick up newly downloaded songs |
-| Right-click the corner button | Change background, turn Start with Windows on or off, hide the button during games, disconnect Spotify, quit |
+| Right-click the corner button | Change background, turn Start with Windows on or off, show the button over games or not, disconnect Spotify, quit |
 | Start → type "Music Mode" → right-click → **Pin to taskbar** | Pin it |
 
 ### Link Spotify (optional, one time)
