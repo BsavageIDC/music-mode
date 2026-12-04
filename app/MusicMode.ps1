@@ -711,7 +711,9 @@ $OverlayXaml = @'
       </Grid>
     </Grid>
 
-    <Grid Margin="64,40,64,36">
+    <!-- everything below is laid out for a large screen and shrunk to fit smaller ones (see Set-Fit) -->
+    <Viewbox Stretch="Uniform">
+    <Grid x:Name="Content" Margin="64,40,64,36">
       <Grid.RowDefinitions>
         <RowDefinition Height="Auto"/>
         <RowDefinition Height="*"/>
@@ -966,6 +968,7 @@ $OverlayXaml = @'
         <TextBlock Text="[ESC] EXIT" FontFamily="Consolas" FontSize="11" Foreground="#FCEE0A" Opacity="0.7" HorizontalAlignment="Right"/>
       </Grid>
     </Grid>
+    </Viewbox>
   </Grid>
 </Window>
 '@
@@ -976,7 +979,7 @@ $names = 'Wall','Search','Placeholder','SearchSpotify','SearchYouTube','WallBtn'
          'SourceChip','SourceText','TitleText','ArtistText','OpenSpotify','OpenYouTube','MiniArt','BarTitle','BarArtist','PrevBtn','PlayBtn',
          'NextBtn','TimeText','ProgTrack','ProgFill','VolPanel','VolBtn','VolTrack','VolFill','VolKnob','VolText','ClockGlitchC','ClockGlitchM',
          'TabSpotify','TabYouTube','LibRefresh','SetupPanel','ClientIdBox','DashBtn','ConnectBtn','SetupStatus','LibList','LibStatus','NowCard','YtPanel','YtHost','YtBrowser','YtClose',
-         'SearchYtMusic','OpenYtMusic','YtFrame','YtTag','YtLabel','TabLocal'
+         'SearchYtMusic','OpenYtMusic','YtFrame','YtTag','YtLabel','TabLocal','Content'
 $UI = @{}
 foreach ($n in $names) { $UI[$n] = $Ov.FindName($n) }
 $BtnGlow = $Btn.FindName('Glow'); $BtnDisc = $Btn.FindName('Disc'); $BtnIcon = $Btn.FindName('Icon')
@@ -1032,7 +1035,8 @@ function Initialize-YtPlayer {
 $script:YtMusicMode = $null
 function Set-YtMode([string]$url) {
   $music = $url -match '^https?://music\.youtube\.com'
-  if ($script:Yt) { try { $z = 1.0; if ($music) { $z = 0.72 }; if ($script:Yt.ZoomFactor -ne $z) { $script:Yt.ZoomFactor = $z } } catch {} }
+  # the player shrinks with the rest of the layout on small screens, so its page is zoomed out to match
+  if ($script:Yt) { try { $z = 1.0; if ($music) { $z = 0.72 }; $z = $z * $script:FitScale; if ($script:Yt.ZoomFactor -ne $z) { $script:Yt.ZoomFactor = $z } } catch {} }
   if ($music -eq $script:YtMusicMode) { return }
   $script:YtMusicMode = $music
   if ($music) { $w = 680; $h = 430; $c = '#FF00E5'; $label = 'YT_MUSIC_PLAYER' }
@@ -1920,9 +1924,21 @@ function Set-ButtonState {
   else { $a.To = 0; $BtnIcon.Foreground = '#FFFCEE0A'; $Btn.ToolTip = 'Music mode' }
   $BtnGlow.BeginAnimation([System.Windows.UIElement]::OpacityProperty, $a)
 }
+# the layout needs about 1500 x 980 (in Windows' scaled pixels); smaller screens, or big display scaling
+# such as 150%, get the whole thing shrunk evenly instead of panels overlapping
+$FitW = 1500.0; $FitH = 980.0
+$script:FitScale = 1.0
+function Set-Fit([double]$w, [double]$h) {
+  $s = [math]::Min(1.0, [math]::Min($w / $FitW, $h / $FitH))
+  $script:FitScale = $s
+  $UI.Content.Width = [math]::Max(0, $w / $s - 128); $UI.Content.Height = [math]::Max(0, $h / $s - 76)
+  if ($script:Yt) { $script:YtMusicMode = $null; try { Set-YtMode ([string]$script:YtUrl) } catch {} }
+}
 function Show-MusicMode {
   $wa = [System.Windows.SystemParameters]::WorkArea
+  if ($script:TestSize) { $wa = New-Object System.Windows.Rect $wa.Left, $wa.Top, $script:TestSize[0], $script:TestSize[1] }
   $Ov.Left = $wa.Left; $Ov.Top = $wa.Top; $Ov.Width = $wa.Width; $Ov.Height = $wa.Height
+  Set-Fit $wa.Width $wa.Height
   $script:On = $true
   Set-WallFromSettings
   Update-Clock; $script:LastKey = $null; Update-Media; Update-Volume
@@ -2075,6 +2091,10 @@ $app.Add_DispatcherUnhandledException({ param($sender, $e) Write-Log "ui: $($e.E
 $Btn.Show()
 if ($args -contains '-youtube') { $script:LibTab = 'youtube' }
 if ($args -contains '-local') { $script:LibTab = 'local' }
+# -testsize 1280x690: lay music mode out as if the screen were that size (for checking small screens)
+$script:TestSize = $null
+$ti = [array]::IndexOf($args, '-testsize')
+if ($ti -ge 0 -and $args.Count -gt $ti + 1 -and [string]$args[$ti + 1] -match '^(\d+)x(\d+)$') { $script:TestSize = @([double]$Matches[1], [double]$Matches[2]) }
 if ($args -contains '-open') { Show-MusicMode }
 $showTimer = New-Object System.Windows.Threading.DispatcherTimer
 $showTimer.Interval = [TimeSpan]::FromMilliseconds(300)

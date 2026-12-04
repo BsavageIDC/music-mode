@@ -6,7 +6,7 @@
 
 ![Music Mode: big neon clock, now-playing card, player bar, and the LOCAL music list](docs/screenshot.png)
 
-**[⬇ Download Music Mode 2.1](../../releases/latest)**
+**[⬇ Download the latest Music Mode](../../releases/latest)**
 
 ---
 
@@ -20,10 +20,11 @@
 - **Search bar.** `Enter` searches Spotify, `Shift+Enter` YouTube, and `Ctrl+Enter` YouTube Music.
 - **Make it yours.** Use your desktop wallpaper as the background or pick any picture.
 - **Light on your PC.** Version 2.1 cut CPU use roughly in half, and the animations only run while the screen is open.
+- **Fits any screen.** On laptops, small screens or high display scaling, the whole layout shrinks evenly to fit.
 
 ## Install
 
-1. Download **`Music Mode 2.1.zip`** from the [Releases](../../releases) page.
+1. Download the newest **Music Mode zip** from the [Releases](../../releases/latest) page.
 2. Right-click the zip, choose **Extract All**, then double-click **`Install Music Mode`** in the extracted folder.
    - If Windows shows *"Windows protected your PC"*, click **More info → Run anyway**. The app isn't signed, and Windows shows this for any unsigned download.
 3. Music Mode opens. It also starts with Windows; you can turn that off by right-clicking the corner button.

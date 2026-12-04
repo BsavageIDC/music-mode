@@ -1,5 +1,10 @@
-MUSIC MODE 2.1  //  cyberpunk music screen for Windows 10/11
+MUSIC MODE 2.1.1  //  cyberpunk music screen for Windows 10/11
 =========================================================
+
+NEW IN 2.1.1
+  - Fits every screen: on laptops and smaller screens (or with Windows display scaling
+    like 125% or 150%) the layout now shrinks to fit, instead of panels overlapping
+    and the SPOTIFY / YOUTUBE / LOCAL tabs getting hidden under the search bar.
 
 NEW IN 2.1
   - LOCAL tab: plays the songs on your PC (MP3, M4A, FLAC, WAV, WMA, AAC) right inside
