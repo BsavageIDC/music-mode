@@ -4,6 +4,10 @@
 
 `SYS.AUDIO ▮ ONLINE` · `SRC: SPOTIFY + YOUTUBE + LOCAL` · no admin needed · no account needed
 
+![Music Mode: big neon clock, now-playing card, player bar, and the LOCAL music list](docs/screenshot.png)
+
+**[⬇ Download Music Mode 2.1](../../releases/latest)**
+
 ---
 
 ## Features
