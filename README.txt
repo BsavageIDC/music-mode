@@ -1,5 +1,10 @@
-MUSIC MODE 2.1.1  //  cyberpunk music screen for Windows 10/11
+﻿MUSIC MODE 2.1.2  //  cyberpunk music screen for Windows 10/11
 =========================================================
+
+NEW IN 2.1.2
+  - No more stutter in games: when a full-screen game (or any full-screen app) is in front,
+    the corner button hides itself and Music Mode pauses its background work. Your music
+    keeps playing. The button comes back when you leave the game.
 
 NEW IN 2.1.1
   - Fits every screen: on laptops and smaller screens (or with Windows display scaling

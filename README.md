@@ -21,6 +21,7 @@
 - **Make it yours.** Use your desktop wallpaper as the background or pick any picture.
 - **Light on your PC.** Version 2.1 cut CPU use roughly in half, and the animations only run while the screen is open.
 - **Fits any screen.** On laptops, small screens or high display scaling, the whole layout shrinks evenly to fit.
+- **Game friendly.** When a full-screen game is in front, the corner button hides and Music Mode pauses its background work, so your game doesn't stutter. Your music keeps playing.
 
 ## Install
 

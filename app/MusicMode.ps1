@@ -33,6 +33,43 @@ function Save-Settings { $script:Settings | ConvertTo-Json | Set-Content -Encodi
 Add-Type -Namespace MM -Name Native -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, System.UIntPtr dwExtraInfo);'
 function Send-MediaKey([byte]$vk) { [MM.Native]::keybd_event($vk, 0, 0, [UIntPtr]::Zero); [MM.Native]::keybd_event($vk, 0, 2, [UIntPtr]::Zero) }
 
+# is a full-screen game (or any full-screen app) in front? Music Mode then gets out of the way: the always-on-top
+# corner button is hidden (it can stop Windows from giving the game its fast full-screen mode) and background work pauses
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+namespace MM {
+  public static class Game {
+    [StructLayout(LayoutKind.Sequential)] struct RECT { public int L, T, R, B; }
+    [StructLayout(LayoutKind.Sequential)] struct MONITORINFO { public int cbSize; public RECT rcMonitor; public RECT rcWork; public uint dwFlags; }
+    [DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int state);
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+    [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr h, uint flags);
+    [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr m, ref MONITORINFO mi);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, System.Text.StringBuilder s, int n);
+    public static bool Running() {
+      int st;
+      // 3 = Direct3D full-screen game, 2 = full-screen app / presentation, 4 = presentation mode
+      if (SHQueryUserNotificationState(out st) == 0 && (st == 2 || st == 3 || st == 4)) return true;
+      // borderless "full-screen windowed" games: the window in front covers its whole monitor
+      IntPtr fg = GetForegroundWindow();
+      if (fg == IntPtr.Zero) return false;
+      uint pid; GetWindowThreadProcessId(fg, out pid);
+      if (pid == (uint)System.Diagnostics.Process.GetCurrentProcess().Id) return false;
+      var cls = new System.Text.StringBuilder(64); GetClassName(fg, cls, 64);
+      string c = cls.ToString();
+      if (c == "Progman" || c == "WorkerW" || c == "Shell_TrayWnd") return false;
+      RECT r; if (!GetWindowRect(fg, out r)) return false;
+      var mi = new MONITORINFO(); mi.cbSize = Marshal.SizeOf(typeof(MONITORINFO));
+      if (!GetMonitorInfo(MonitorFromWindow(fg, 2), ref mi)) return false;
+      return r.L <= mi.rcMonitor.L && r.T <= mi.rcMonitor.T && r.R >= mi.rcMonitor.R && r.B >= mi.rcMonitor.B;
+    }
+  }
+}
+'@
+
 $script:AsTask = [System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
   $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' } | Select-Object -First 1
 $script:AsStreamForRead = [System.IO.WindowsRuntimeStreamExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsStreamForRead' -and $_.GetParameters().Count -eq 1 } | Select-Object -First 1
@@ -537,7 +574,7 @@ $ButtonXaml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Music Mode Button" Width="60" Height="60" WindowStyle="None" AllowsTransparency="True"
-        Background="Transparent" Topmost="True" ShowInTaskbar="False" ResizeMode="NoResize" Cursor="Hand"
+        Background="Transparent" Topmost="True" ShowInTaskbar="False" ShowActivated="False" ResizeMode="NoResize" Cursor="Hand"
         ToolTip="Music mode">
   <Grid Margin="6">
     <Polygon x:Name="Glow" Points="10,0 48,0 48,38 38,48 0,48 0,10" Fill="#FCEE0A" Opacity="0">
@@ -2071,6 +2108,17 @@ $UI.Search.Add_KeyDown({
 $Ov.Add_KeyDown({ param($sender, $e) if ($e.Key -eq 'Escape') { Hide-MusicMode } })
 $Ov.Add_Closing({ param($sender, $e) if (-not $script:Quitting) { $e.Cancel = $true; Hide-MusicMode } })
 
+$script:Gaming = $false
+function Update-GameState {
+  $g = $false
+  try { $g = [MM.Game]::Running() } catch {}
+  if ($g -eq $script:Gaming) { return }
+  $script:Gaming = $g
+  if ($g) {
+    if ($script:On) { Hide-MusicMode }   # a game took over the screen: music keeps playing, the screen steps aside
+    $Btn.Hide()
+  } else { $Btn.Show() }
+}
 $timer = New-Object System.Windows.Threading.DispatcherTimer
 $timer.Interval = [TimeSpan]::FromSeconds(1)
 $script:Ticks = 0
@@ -2081,7 +2129,8 @@ $timer.Add_Tick({
     Update-Media -Light:($script:Ticks % 3 -ne 0)
     if (-not $script:VolDragging -and $script:Ticks % 2 -eq 0) { Update-Volume }
     if ($script:RecentChanged -and $script:LibTab -eq 'spotify' -and -not (Test-SpotifyLinked)) { try { Show-Lib 'spotify' } catch {} }
-  } elseif ($script:Ticks % 10 -eq 0) { Watch-Spotify }
+  } elseif (-not $script:Gaming -and $script:Ticks % 10 -eq 0) { Watch-Spotify }
+  if ($script:Ticks % 2 -eq 0) { Update-GameState }
 })
 $timer.Start()
 
